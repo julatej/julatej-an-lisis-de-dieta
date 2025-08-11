@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Herramienta Profesional de Análisis de Riesgo Cariogénico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f9;
+        }
+        .form-section {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .dashboard-panel {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .form-label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        .form-input, .form-select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 0.5rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: #3B82F6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+        .food-item input:checked + label {
+            border-color: #3B82F6;
+            background-color: #EFF6FF;
+            color: #1E40AF;
+        }
+        .food-item label {
+            border: 2px solid #E5E7EB;
+            transition: all 0.2s;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-size: 0.875rem;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn {
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s;
+        }
+        .btn-primary { background-color: #3B82F6; color: white; }
+        .btn-primary:hover { background-color: #2563EB; }
+        .btn-secondary { background-color: #6B7280; color: white; }
+        .btn-secondary:hover { background-color: #4B5563; }
+        .btn-danger { background-color: #EF4444; color: white; padding: 0.25rem; }
+        .btn-danger:hover { background-color: #DC2626; }
+        .btn-print { background-color: #10B981; color: white; width: 100%; }
+        .btn-print:hover { background-color: #059669; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: transform 0.4s ease-in-out;
+            z-index: 100;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .toast-success { background-color: #10B981; }
+        .toast-error { background-color: #EF4444; }
+        
+        @media print {
+            body * { visibility: hidden; }
+            #print-section, #print-section * { visibility: visible; }
+            #print-section { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none; }
+            .print-card {
+                border: 1px solid #e5e7eb;
+                border-radius: 0.5rem;
+                padding: 1.5rem;
+                margin-bottom: 1.5rem;
+                background-color: white !important;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-8 no-print">
+            <h1 class="text-3xl font-bold text-gray-800">Panel de Análisis de Riesgo Cariogénico</h1>
+            <p class="text-gray-500">Herramienta clínica colaborativa para la evaluación y seguimiento de pacientes pediátricos.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Columna del Formulario -->
+            <div class="no-print">
+                <form id="risk-analysis-form" onsubmit="return false;">
+                    <!-- Sección de Gestión de Pacientes -->
+                    <div class="form-section">
+                        <h2 class="text-xl font-bold mb-4 text-gray-700">Gestión de Pacientes</h2>
+                        <div class="mb-4">
+                            <label for="search-smile-code" class="form-label">Buscar por Expediente (SMILE)</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="search-smile-code" class="form-input" placeholder="Ej: SMILE-12345">
+                                <button id="load-patient-btn" class="btn btn-secondary">Cargar</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="form-label">Pacientes Guardados</label>
+                            <div id="patient-list" class="max-h-40 overflow-y-auto border rounded-md p-2 bg-gray-50">
+                                <p class="text-gray-500 text-center">No hay pacientes guardados.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Sección de Datos del Paciente -->
+                    <div class="form-section">
+                        <h2 class="text-xl font-bold text-gray-700">Datos del Paciente</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="patient-name" class="form-label">Nombre del Paciente</label>
+                                <input type="text" id="patient-name" name="patient_name" class="form-input" placeholder="Ej: Ana Pérez" required>
+                            </div>
+                            <div>
+                                <label for="patient-age" class="form-label">Edad del Paciente (años)</label>
+                                <input type="number" id="patient-age" name="patient_age" class="form-input" placeholder="Ej: 5" min="0" required step="0.1">
+                            </div>
+                            <div>
+                                <label for="guardian-name" class="form-label">Nombre del Encargado</label>
+                                <input type="text" id="guardian-name" name="guardian_name" class="form-input" placeholder="Ej: Juan Mora">
+                            </div>
+                            <div>
+                                <label for="smile-code" class="form-label">Expediente Clínico (SMILE)</label>
+                                <input type="text" id="smile-code" name="smile_code" class="form-input" placeholder="Ej: SMILE-12345" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección de Dieta -->
+                    <div class="form-section">
+                        <h2 class="text-xl font-bold mb-4 text-gray-700">1. Análisis Dietético</h2>
+                        <div id="ablactacion-section" class="mb-6 hidden">
+                            <label for="ablactacion" class="form-label">¿Inició alimentación complementaria (ablactación)?</label>
+                            <select id="ablactacion" name="ablactacion" class="form-select">
+                                <option value="no">No (Lactancia Materna Exclusiva)</option>
+                                <option value="yes">Sí</option>
+                            </select>
+                        </div>
+                        <div class="mb-6">
+                            <label for="exposure-frequency" class="form-label">Frecuencia Total de Exposición (Ingestas/día)</label>
+                            <input type="number" id="exposure-frequency" name="frequency" class="form-input" min="1" value="5" required>
+                        </div>
+                        <div class="mb-6">
+                            <label class="form-label">Alimentos en Comidas Principales</label>
+                            <div id="food-list-meals" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2"></div>
+                        </div>
+                         <div>
+                            <label class="form-label">Alimentos entre Comidas (Snacks)</label>
+                            <div id="food-list-snacks" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Sección de Higiene y Flúor -->
+                    <div class="form-section">
+                        <h2 class="text-xl font-bold mb-4 text-gray-700">2. Factores Protectores</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label for="brushing-freq" class="form-label">Cepillados/día</label>
+                                <select id="brushing-freq" name="brushing_freq" class="form-select">
+                                    <option value="0">0</option>
+                                    <option value="1">1</option>
+                                    <option value="2" selected>2+</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="fluoride-paste" class="form-label">Pasta con Flúor</label>
+                                <select id="fluoride-paste" name="fluoride_paste" class="form-select">
+                                    <option value="yes">Sí</option>
+                                    <option value="no">No / Desconocido</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="brushing-supervision" class="form-label">Supervisión</label>
+                                <select id="brushing-supervision" name="brushing_supervision" class="form-select">
+                                    <option value="adult">Adulto/Supervisado</option>
+                                    <option value="child">Niño solo</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección de Hallazgos Clínicos -->
+                    <div class="form-section">
+                        <h2 class="text-xl font-bold mb-4 text-gray-700">3. Hallazgos Clínicos y Conductuales</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="night-feeding" class="form-label">Alimentación Nocturna (sin limpieza posterior)</label>
+                                <select id="night-feeding" name="night_feeding" class="form-select">
+                                    <option value="no">No</option>
+                                    <option value="bottle">Sí, con biberón</option>
+                                    <option value="breastfeeding">Sí, con lactancia materna a libre demanda</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="saliva-flow" class="form-label">Flujo Salival</label>
+                                <select id="saliva-flow" name="saliva_flow" class="form-select">
+                                    <option value="normal">Normal</option>
+                                    <option value="low">Bajo / Xerostomía</option>
+                                </select>
+                            </div>
+                             <div>
+                                <label for="plaque-level" class="form-label">Nivel de Placa Visible</label>
+                                <select id="plaque-level" name="plaque_level" class="form-select">
+                                    <option value="low">Bajo / Ninguno</option>
+                                    <option value="moderate">Moderado</option>
+                                    <option value="high">Alto</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="active-caries" class="form-label">Presencia de Caries Activas</label>
+                                <select id="active-caries" name="active_caries" class="form-select">
+                                    <option value="no">No (Paciente Sano)</option>
+                                    <option value="yes">Sí</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label for="orthodontics" class="form-label">Aparatos de Ortodoncia</label>
+                                <select id="orthodontics" name="orthodontics" class="form-select">
+                                    <option value="no">No</option>
+                                    <option value="fixed">Fijos</option>
+                                    <option value="removable">Removibles</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <button id="save-analysis-btn" class="btn btn-primary">Guardar Análisis</button>
+                         <button id="print-current-btn" class="btn btn-print">Imprimir/Guardar Reporte Actual</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Columna del Dashboard -->
+            <div>
+                <div id="dashboard">
+                    <div class="dashboard-panel">
+                        <h3 class="text-lg font-semibold text-center mb-2">Nivel de Riesgo (Análisis Actual)</h3>
+                        <div class="chart-container" style="height: 200px;">
+                            <canvas id="riskGaugeChart"></canvas>
+                        </div>
+                        <div id="risk-level-text" class="text-2xl font-bold text-center mt-2"></div>
+                        <p id="risk-summary" class="text-gray-500 text-center text-sm mt-1"></p>
+                    </div>
+
+                    <div class="dashboard-panel" id="history-panel" style="display: none;">
+                        <h3 class="text-lg font-semibold text-center mb-4">Evolución del Riesgo</h3>
+                        <div class="chart-container">
+                            <canvas id="historyChart"></canvas>
+                        </div>
+                        <div class="mt-4">
+                            <h4 class="font-semibold text-center mb-2">Consultas Anteriores</h4>
+                             <div id="history-list" class="max-h-32 overflow-y-auto border rounded-md p-2 bg-gray-50"></div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-panel">
+                        <h3 class="text-lg font-semibold text-center mb-4">Balance de Factores (Análisis Actual)</h3>
+                        <div class="chart-container">
+                            <canvas id="balanceRadarChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-panel">
+                        <h3 class="text-lg font-semibold mb-2">Plan de Acción y Recomendaciones</h3>
+                        <textarea id="recommendations-text" class="form-input" rows="12"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast-notification" class="toast"></div>
+    
+    <div id="print-section" class="hidden"></div>
+
+    <script>
+        let riskGaugeChart, balanceRadarChart, historyChart;
+        let currentPatientAnalyses = [];
+        const DB_KEY = 'cariogenicRiskAppData';
+
+        const foodData = [
+            { id: 'gummy_candy', name: 'Confites / Golosinas', score: 10 }, { id: 'soda', name: 'Gaseosas / Refrescos', score: 9 }, { id: 'cracker', name: 'Galletas saladas', score: 7 }, { id: 'fruit_juice', name: 'Jugos de frutas (caja)', score: 8 }, { id: 'natural_juice', name: 'Frescos naturales (con azúcar)', score: 7 }, { id: 'white_bread', name: 'Pan blanco / Repostería', score: 6 }, { id: 'platanos_maduros', name: 'Plátano maduro frito', score: 8 }, { id: 'empanadas', name: 'Empanadas / Pastelitos', score: 7 }, { id: 'gallo_pinto', name: 'Gallo Pinto', score: 5 }, { id: 'arroz_frijoles', name: 'Arroz y Frijoles', score: 4 }, { id: 'tortilla_maiz', name: 'Tortilla de maíz', score: 4 }, { id: 'chocolate_milk', name: 'Leche con chocolate', score: 7 }, { id: 'sugary_cereal', name: 'Cereal azucarado', score: 8 }, { id: 'cookies', name: 'Galletas dulces', score: 8 }, { id: 'chips', name: 'Papitas tostadas / Snacks', score: 7 }, { id: 'popcorn', name: 'Palomitas de maíz (naturales)', score: 2 }, { id: 'milk', name: 'Leche', score: 1 }, { id: 'cheese', name: 'Queso tipo Turrialba', score: 0 }, { id: 'nuts', name: 'Frutos secos', score: 0 }, { id: 'plain_yogurt', name: 'Yogur natural (sin azúcar)', score: 1 }, { id: 'meat', name: 'Carne/Pollo/Pescado', score: 0 }, { id: 'vegetables', name: 'Verduras crudas', score: 0 }, { id: 'water', name: 'Agua', score: 0 },
+        ];
+
+        const recommendationsData = {
+            night_feeding_bottle: { title: "Alimentación Nocturna con Biberón", icon: '🍼', content: "El uso de biberón nocturno con cualquier líquido que no sea agua es un factor de riesgo extremadamente alto. El flujo de saliva disminuye durante el sueño, y el líquido azucarado baña los dientes durante horas, causando una desmineralización agresiva. Es imperativo eliminar este hábito." },
+            night_feeding_breastfeeding: { title: "Lactancia Nocturna a Demanda", icon: '🤱', content: "La lactancia materna es la mejor nutrición, pero cuando se realiza a libre demanda durante la noche en un niño que ya consume otros alimentos, puede aumentar el riesgo de caries. El problema no es la leche, sino que esta permanezca en la boca sin limpiar mientras el flujo de saliva es bajo. Es crucial realizar la higiene dental justo antes de la hora de dormir como último paso del día." },
+            high_frequency: { title: "Frecuencia de Ingestas", icon: '🕒', content: "El principal riesgo es la alta frecuencia de comidas y bebidas. Cada bocado o sorbo inicia un 'ataque ácido' de 20-30 minutos. El objetivo es consolidar las ingestas en 3 comidas principales y un máximo de 2 snacks. Ofrecer solo agua entre comidas es fundamental para permitir que la saliva neutralice el ambiente oral." }, poor_food_choice: { title: "Selección de Alimentos", icon: '🍬', content: "Los alimentos pegajosos, azucarados y con almidones refinados seleccionados aumentan significativamente el riesgo. Se recomienda realizar 'intercambios inteligentes': cambiar jugos por fruta entera, galletas por palitos de queso, y papitas tostadas por palomitas de maíz naturales (asegurándose de usar hilo dental después para remover cascaritas). Estos cambios reducen el 'combustible' para las bacterias." }, poor_hygiene: { title: "Higiene Oral", icon: '🪥', content: "Una higiene deficiente permite que la placa bacteriana (biopelícula) se organice y produzca ácidos de forma continua. Es crucial reforzar el cepillado a 2 veces al día, especialmente antes de dormir. El adulto debe realizar o supervisar de cerca el proceso hasta los 10 años para garantizar que sea eficaz." }, no_fluoride: { title: "Exposición a Flúor", icon: '🛡️', content: "El flúor es el principal agente protector, ya que fortalece el esmalte y ayuda a remineralizar el daño inicial. Es indispensable asegurar el uso de una pasta dental con una concentración de flúor adecuada para la edad del niño (≥1000 ppm F)." }, low_saliva: { title: "Flujo Salival", icon: '💧', content: "La hiposalivación reduce drásticamente la capacidad natural de la boca para limpiarse y neutralizar ácidos. Se debe investigar la causa y considerar medidas como la hidratación constante y el uso de estimulantes salivales si es necesario." }, high_plaque: { title: "Nivel de Placa Elevado", icon: '🦠', content: "La presencia de placa gruesa indica que la higiene oral no está siendo efectiva para desorganizar la biopelícula bacteriana. Se requiere instrucción y refuerzo en la técnica de cepillado." }, active_caries: { title: "Presencia de Caries Activas", icon: '🦷', content: "La presencia de lesiones de caries activas confirma que la enfermedad está progresando. Es una señal de alarma que requiere intervención inmediata en los factores de riesgo para detener el avance." }, orthodontics_fixed: { title: "Ortodoncia Fija", icon: ' braces ', content: "Los aparatos fijos (brackets) aumentan la retención de placa y dificultan la higiene. Se requiere un protocolo de higiene oral más riguroso, incluyendo el uso de cepillos interdentales, enhebradores y posiblemente enjuagues fluorados, para prevenir la desmineralización alrededor de los brackets." }, orthodontics_removable: { title: "Ortodoncia Removible", icon: ' retainer ', content: "Los aparatos removibles deben limpiarse cada vez que se retiran de la boca. Es crucial cepillar los dientes antes de volver a colocar el aparato para evitar atrapar bacterias y ácidos contra el esmalte." }, general_protective: { title: "Consejos Protectores Generales", content: "Fomentar el consumo de alimentos protectores. El queso, por ejemplo, es altamente anticariogénico ya que estimula la saliva, eleva el pH oral y aporta calcio y fosfato, ayudando a la remineralización. Las verduras crudas y fibrosas también ayudan a limpiar mecánicamente los dientes." }
+        };
+
+        function getDb() {
+            const db = localStorage.getItem(DB_KEY);
+            return db ? JSON.parse(db) : {};
+        }
+
+        function saveDb(db) {
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+        }
+
+        function populateFoodLists() {
+            const mealsContainer = document.getElementById('food-list-meals');
+            const snacksContainer = document.getElementById('food-list-snacks');
+            mealsContainer.innerHTML = '';
+            snacksContainer.innerHTML = '';
+            foodData.sort((a, b) => a.name.localeCompare(b.name)).forEach(food => {
+                const mealDiv = document.createElement('div');
+                mealDiv.className = 'food-item';
+                mealDiv.innerHTML = `
+                    <input type="checkbox" id="meal-${food.id}" name="foods_meals" value="${food.id}" class="hidden">
+                    <label for="meal-${food.id}">${food.name}</label>
+                `;
+                mealsContainer.appendChild(mealDiv);
+
+                const snackDiv = document.createElement('div');
+                snackDiv.className = 'food-item';
+                snackDiv.innerHTML = `
+                    <input type="checkbox" id="snack-${food.id}" name="foods_snacks" value="${food.id}" class="hidden">
+                    <label for="snack-${food.id}">${food.name}</label>
+                `;
+                snacksContainer.appendChild(snackDiv);
+            });
+        }
+
+        function getFormValues() {
+            const form = document.getElementById('risk-analysis-form');
+            const formData = new FormData(form);
+            return {
+                patient_name: formData.get('patient_name'), guardian_name: formData.get('guardian_name'), smile_code: formData.get('smile_code'), patient_age: formData.get('patient_age') ? parseFloat(formData.get('patient_age')) : null, frequency: parseInt(formData.get('frequency')) || 0, foods_meals: formData.getAll('foods_meals'), foods_snacks: formData.getAll('foods_snacks'), brushing_freq: parseInt(formData.get('brushing_freq')), fluoride_paste: formData.get('fluoride_paste'), brushing_supervision: formData.get('brushing_supervision'), night_feeding: formData.get('night_feeding'), saliva_flow: formData.get('saliva_flow'), plaque_level: formData.get('plaque_level'), active_caries: formData.get('active_caries'), orthodontics: formData.get('orthodontics'), ablactacion: formData.get('ablactacion')
+            };
+        }
+
+        function calculateRisk(values) {
+            if (values.patient_age !== null && values.patient_age < 0.5 && values.ablactacion === 'no') {
+                return { finalRisk: 0, dietaryImpact: 0, frequencyScore: 0, hygieneScore: 100, fluorideScore: 100, contributingFactors: new Set() };
+            }
+
+            let contributingFactors = new Set();
+            let mealScore = 0;
+            (values.foods_meals || []).forEach(id => { const food = foodData.find(f => f.id === id); if (food) mealScore += food.score; });
+            let snackScore = 0;
+            (values.foods_snacks || []).forEach(id => { const food = foodData.find(f => f.id === id); if (food) snackScore += food.score; });
+            
+            const totalFoodScore = mealScore + (snackScore * 1.5); // Snacks have 1.5x impact
+            if (totalFoodScore > 30 || snackScore > 15) contributingFactors.add('poor_food_choice');
+            
+            let dietaryImpact = Math.min(totalFoodScore * 1.8, 100);
+            let frequencyScore = Math.min(Math.pow(values.frequency, 1.5) * 4, 100);
+            if (values.frequency > 5) contributingFactors.add('high_frequency');
+            
+            let hygieneScore = 0;
+            if (values.brushing_freq >= 2) hygieneScore += 50;
+            if (values.brushing_freq === 1) hygieneScore += 20;
+            if (values.brushing_supervision === 'adult') hygieneScore += 50;
+            if (values.brushing_supervision === 'child') hygieneScore += 20;
+            if (hygieneScore < 70) contributingFactors.add('poor_hygiene');
+            if (values.plaque_level === 'high') { hygieneScore *= 0.7; contributingFactors.add('high_plaque'); }
+            if (values.plaque_level === 'moderate') hygieneScore *= 0.9;
+            let fluorideScore = (values.fluoride_paste === 'yes') ? 100 : 0;
+            if (fluorideScore < 50) contributingFactors.add('no_fluoride');
+            let riskFactors = (dietaryImpact + frequencyScore) / 2;
+            let protectiveFactors = (hygieneScore + fluorideScore) / 2;
+            let finalRisk = (riskFactors * (1 - (protectiveFactors / 150)));
+            if (values.night_feeding === 'bottle') { finalRisk *= 1.8; contributingFactors.add('night_feeding_bottle'); }
+            if (values.night_feeding === 'breastfeeding' && values.ablactacion !== 'no') { finalRisk *= 1.6; contributingFactors.add('night_feeding_breastfeeding'); }
+            if (values.saliva_flow === 'low') { finalRisk *= 1.5; contributingFactors.add('low_saliva'); }
+            if (values.active_caries === 'yes') { finalRisk *= 1.4; contributingFactors.add('active_caries'); }
+            if (values.orthodontics === 'fixed') { finalRisk *= 1.3; contributingFactors.add('orthodontics_fixed'); }
+            if (values.orthodontics === 'removable') { finalRisk *= 1.15; contributingFactors.add('orthodontics_removable'); }
+            if (values.patient_age !== null && values.patient_age >= 5 && values.patient_age <= 8) { finalRisk *= 1.1; }
+            finalRisk = Math.min(Math.max(finalRisk, 0), 100);
+            return { finalRisk, dietaryImpact, frequencyScore, hygieneScore, fluorideScore, contributingFactors };
+        }
+
+        function updateDashboard() {
+            const values = getFormValues();
+            const { finalRisk, dietaryImpact, frequencyScore, hygieneScore, fluorideScore, contributingFactors } = calculateRisk(values);
+            let riskLevel, riskColor, riskSummary;
+            if (finalRisk < 25) { riskLevel = 'Bajo'; riskColor = '#10B981'; riskSummary = "El paciente presenta un perfil de bajo riesgo. Mantener hábitos actuales y reforzar conductas protectoras."; } else if (finalRisk < 50) { riskLevel = 'Moderado'; riskColor = '#F59E0B'; riskSummary = "Existen factores de riesgo moderados. Se recomiendan ajustes preventivos para evitar la progresión de la enfermedad."; } else if (finalRisk < 75) { riskLevel = 'Alto'; riskColor = '#EF4444'; riskSummary = "Riesgo elevado de caries. Se requiere intervención en dieta y/o higiene para controlar la enfermedad."; } else { riskLevel = 'Muy Alto'; riskColor = '#991B1B'; riskSummary = "Riesgo severo. Es crucial una intervención inmediata y un plan de seguimiento estricto para estabilizar al paciente."; }
+            document.getElementById('risk-level-text').textContent = `${riskLevel} (${Math.round(finalRisk)})`;
+            document.getElementById('risk-level-text').style.color = riskColor;
+            document.getElementById('risk-summary').textContent = riskSummary;
+            renderGaugeChart(finalRisk, riskColor);
+            renderRadarChart(dietaryImpact, frequencyScore, hygieneScore, fluorideScore);
+            updateRecommendations(contributingFactors, values.patient_age);
+        }
+
+        function renderGaugeChart(score, color) {
+            const ctx = document.getElementById('riskGaugeChart').getContext('2d');
+            if (riskGaugeChart) riskGaugeChart.destroy();
+            riskGaugeChart = new Chart(ctx, { type: 'doughnut', data: { datasets: [{ data: [score, 100 - score], backgroundColor: [color, '#E5E7EB'], borderColor: '#fff', borderWidth: 2, circumference: 180, rotation: 270, }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+        }
+
+        function renderRadarChart(dietary, frequency, hygiene, fluoride) {
+            const ctx = document.getElementById('balanceRadarChart').getContext('2d');
+            if (balanceRadarChart) balanceRadarChart.destroy();
+            balanceRadarChart = new Chart(ctx, { type: 'radar', data: { labels: ['Impacto Dietético', 'Frecuencia', 'Higiene Oral', 'Exposición a Flúor'], datasets: [{ label: 'Factores de Riesgo', data: [dietary, frequency, 0, 0], backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: 'rgba(239, 68, 68, 1)', borderWidth: 2, pointBackgroundColor: 'rgba(239, 68, 68, 1)' }, { label: 'Factores Protectores', data: [0, 0, hygiene, fluoride], backgroundColor: 'rgba(16, 185, 129, 0.2)', borderColor: 'rgba(16, 185, 129, 1)', borderWidth: 2, pointBackgroundColor: 'rgba(16, 185, 129, 1)' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { angleLines: { display: true }, suggestedMin: 0, suggestedMax: 100, pointLabels: { font: { size: 12 } } } }, plugins: { legend: { position: 'top' } } } });
+        }
+        
+        function updateRecommendations(factors, age) {
+            let ageSpecificAdvice = "";
+            if (age !== null && age >= 0) {
+                if (age < 1) { ageSpecificAdvice = "Para un niño menor de 1 año, es crucial que el cepillado sea realizado por un adulto usando una cantidad de pasta con 1000 ppm de flúor del tamaño de medio grano de arroz crudo. Evitar por completo el biberón nocturno es la prioridad número uno."; } else if (age >= 1 && age <= 3) { ageSpecificAdvice = "Para un niño de esta edad, el cepillado debe ser realizado por un adulto usando una cantidad de pasta con 1000 ppm de flúor del tamaño de un grano de arroz crudo."; } else if (age > 3) { ageSpecificAdvice = "A esta edad, la cantidad de pasta dental con 1000 ppm de flúor debe ser del tamaño de un frijol. La supervisión del cepillado por parte del adulto sigue siendo fundamental hasta los 10 años para asegurar que todas las superficies queden limpias."; }
+            }
+            let text = "";
+            if(ageSpecificAdvice) { text += "CONSIDERACIONES POR EDAD:\n" + ageSpecificAdvice + "\n\n"; }
+            text += "PLAN DE ACCIÓN SUGERIDO:\n\n";
+            if (factors.size > 0) {
+                text += "PRIORIDADES:\n";
+                factors.forEach(factor => { const rec = recommendationsData[factor]; if(rec) { text += `• ${rec.title}: ${rec.content}\n\n`; } });
+            } else { text += "El perfil de riesgo es bajo. El plan se centrará en reforzar y mantener los excelentes hábitos actuales.\n\n"; }
+            text += "RECOMENDACIONES GENERALES:\n";
+            text += `• ${recommendationsData.general_protective.content}`;
+            document.getElementById('recommendations-text').value = text;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast-notification');
+            toast.textContent = message;
+            toast.className = `toast ${type === 'success' ? 'toast-success' : 'toast-error'} show`;
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function saveAnalysis() {
+            const values = getFormValues();
+            if (!values.smile_code || !values.patient_name || values.patient_age === null) {
+                showToast("Por favor, complete los datos del paciente (nombre, edad y expediente).", "error");
+                return;
+            }
+            const db = getDb();
+            if (!db[values.smile_code]) {
+                db[values.smile_code] = {
+                    patient_name: values.patient_name,
+                    smile_code: values.smile_code,
+                    analyses: []
+                };
+            }
+            db[values.smile_code].patient_name = values.patient_name; // Update name if changed
+            const timestamp = new Date().toISOString();
+            const analysisData = { ...values, timestamp, id: Date.now().toString() };
+            db[values.smile_code].analyses.push(analysisData);
+            saveDb(db);
+            showToast("Análisis guardado con éxito", "success");
+            listenForPatients();
+            loadPatientHistory(values.smile_code);
+        }
+
+        function loadPatientHistory(smileCode) {
+            if (!smileCode) { showToast("Ingrese un código de expediente para buscar.", "error"); return; }
+            
+            const db = getDb();
+            const patientData = db[smileCode];
+
+            document.getElementById('history-panel').style.display = 'none';
+            currentPatientAnalyses = [];
+
+            if (!patientData || !patientData.analyses || patientData.analyses.length === 0) {
+                showToast("No hay historial para este paciente. Este sería su primer análisis.", "success");
+                document.getElementById('risk-analysis-form').reset();
+                document.getElementById('smile-code').value = smileCode;
+                if(patientData) document.getElementById('patient-name').value = patientData.patient_name;
+                updateDashboard();
+                return;
+            }
+            
+            currentPatientAnalyses = patientData.analyses.sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+            const latestAnalysis = currentPatientAnalyses[currentPatientAnalyses.length - 1];
+            
+            populateForm(latestAnalysis);
+            renderHistory();
+            showToast(`Historial de ${latestAnalysis.patient_name} cargado.`, "success");
+        }
+
+        function deleteAnalysis(smileCode, analysisId) {
+            const db = getDb();
+            if (db[smileCode] && db[smileCode].analyses) {
+                db[smileCode].analyses = db[smileCode].analyses.filter(a => a.id !== analysisId);
+                if (db[smileCode].analyses.length === 0) {
+                    delete db[smileCode];
+                }
+                saveDb(db);
+                showToast("Análisis eliminado con éxito.", "success");
+                listenForPatients();
+                loadPatientHistory(smileCode);
+            } else {
+                showToast("Error al eliminar el análisis.", "error");
+            }
+        }
+        
+        function renderHistory() {
+            const historyPanel = document.getElementById('history-panel');
+            const historyList = document.getElementById('history-list');
+            
+            if (currentPatientAnalyses.length > 0) {
+                historyPanel.style.display = 'block';
+                
+                const labels = currentPatientAnalyses.map(a => new Date(a.timestamp).toLocaleDateString('es-CR'));
+                const data = currentPatientAnalyses.map(a => calculateRisk(a).finalRisk);
+                renderHistoryChart(labels, data);
+
+                historyList.innerHTML = '';
+                [...currentPatientAnalyses].reverse().forEach(analysis => {
+                    const riskInfo = calculateRisk(analysis);
+                    const riskLevel = getRiskLevel(riskInfo.finalRisk).level;
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'p-2 border-b cursor-pointer hover:bg-gray-100 flex justify-between items-center';
+                    
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = `${new Date(analysis.timestamp).toLocaleString('es-CR')} - ${riskLevel}`;
+                    textSpan.onclick = () => populateForm(analysis);
+
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'btn btn-danger text-xs';
+                    deleteBtn.innerHTML = '&#128465;'; // Trash can emoji
+                    deleteBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        deleteAnalysis(analysis.smile_code, analysis.id);
+                    };
+                    
+                    itemDiv.appendChild(textSpan);
+                    itemDiv.appendChild(deleteBtn);
+                    historyList.appendChild(itemDiv);
+                });
+
+            } else {
+                historyPanel.style.display = 'none';
+            }
+        }
+
+        function getRiskLevel(finalRisk) {
+             if (finalRisk < 25) return { level: 'Bajo', color: '#10B981', summary: "El paciente presenta un perfil de bajo riesgo. Mantener hábitos actuales y reforzar conductas protectoras." };
+             if (finalRisk < 50) return { level: 'Moderado', color: '#F59E0B', summary: "Existen factores de riesgo moderados. Se recomiendan ajustes preventivos para evitar la progresión de la enfermedad." };
+             if (finalRisk < 75) return { level: 'Alto', color: '#EF4444', summary: "Riesgo elevado de caries. Se requiere intervención en dieta y/o higiene para controlar la enfermedad." };
+             return { level: 'Muy Alto', color: '#991B1B', summary: "Riesgo severo. Es crucial una intervención inmediata y un plan de seguimiento estricto para estabilizar al paciente." };
+        }
+
+        function renderHistoryChart(labels, data) {
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            if (historyChart) historyChart.destroy();
+            historyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Evolución del Riesgo',
+                        data: data,
+                        borderColor: '#3B82F6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, suggestedMax: 100, title: { display: true, text: 'Puntuación de Riesgo' } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+        
+        function populateForm(data) {
+            const form = document.getElementById('risk-analysis-form');
+            form.patient_name.value = data.patient_name || '';
+            form.patient_age.value = data.patient_age !== null ? data.patient_age : '';
+            form.guardian_name.value = data.guardian_name || '';
+            form.smile_code.value = data.smile_code || '';
+            form.frequency.value = data.frequency || 5;
+            form.brushing_freq.value = data.brushing_freq !== undefined ? data.brushing_freq : '2';
+            form.fluoride_paste.value = data.fluoride_paste || 'yes';
+            form.brushing_supervision.value = data.brushing_supervision || 'adult';
+            form.night_feeding.value = data.night_feeding || 'no';
+            form.saliva_flow.value = data.saliva_flow || 'normal';
+            form.plaque_level.value = data.plaque_level || 'low';
+            form.active_caries.value = data.active_caries || 'no';
+            form.orthodontics.value = data.orthodontics || 'no';
+            form.ablactacion.value = data.ablactacion || 'no';
+
+            document.querySelectorAll('#food-list-meals input[type="checkbox"]').forEach(checkbox => {
+                checkbox.checked = data.foods_meals && data.foods_meals.includes(checkbox.value);
+            });
+            document.querySelectorAll('#food-list-snacks input[type="checkbox"]').forEach(checkbox => {
+                checkbox.checked = data.foods_snacks && data.foods_snacks.includes(checkbox.value);
+            });
+            updateDashboard();
+        }
+
+        function listenForPatients() {
+            const db = getDb();
+            const patientList = document.getElementById('patient-list');
+            patientList.innerHTML = '';
+            const patients = Object.values(db);
+
+            if (patients.length === 0) {
+                patientList.innerHTML = '<p class="text-gray-500 text-center">No hay pacientes guardados.</p>';
+                return;
+            }
+            
+            patients.sort((a, b) => a.patient_name.localeCompare(b.patient_name)).forEach((patient) => {
+                const patientDiv = document.createElement('div');
+                patientDiv.className = 'p-2 border-b cursor-pointer hover:bg-gray-100';
+                patientDiv.textContent = `${patient.patient_name} (${patient.smile_code})`;
+                patientDiv.onclick = () => {
+                    document.getElementById('search-smile-code').value = patient.smile_code;
+                    loadPatientHistory(patient.smile_code);
+                };
+                patientList.appendChild(patientDiv);
+            });
+        }
+        
+        function generatePrintContentForAnalysis(analysis, includeCharts = false, chartImages = {}) {
+            const { finalRisk, contributingFactors } = calculateRisk(analysis);
+            const { level, color, summary } = getRiskLevel(finalRisk);
+            let factorsHTML = [...contributingFactors].map(factor => `<li>${recommendationsData[factor].title}</li>`).join('') || '<li>No se identificaron factores de riesgo primarios.</li>';
+            
+            let recommendationsText = '';
+            let age = analysis.patient_age;
+            if (age !== null && age >= 0) {
+                if (age < 1) { recommendationsText += "Para un niño menor de 1 año, es crucial que el cepillado sea realizado por un adulto usando una cantidad de pasta con 1000 ppm de flúor del tamaño de medio grano de arroz crudo. Evitar por completo el biberón nocturno es la prioridad número uno.\n\n"; } else if (age >= 1 && age <= 3) { recommendationsText += "Para un niño de esta edad, el cepillado debe ser realizado por un adulto usando una cantidad de pasta con 1000 ppm de flúor del tamaño de un grano de arroz crudo.\n\n"; } else if (age > 3) { recommendationsText += "A esta edad, la cantidad de pasta dental con 1000 ppm de flúor debe ser del tamaño de un frijol. La supervisión del cepillado por parte del adulto sigue siendo fundamental hasta los 10 años para asegurar que todas las superficies queden limpias.\n\n"; }
+            }
+            if (contributingFactors.size > 0) {
+                recommendationsText += "PRIORIDADES:\n";
+                contributingFactors.forEach(factor => { const rec = recommendationsData[factor]; if(rec) { recommendationsText += `• ${rec.title}: ${rec.content}\n\n`; } });
+            }
+            recommendationsText += "RECOMENDACIONES GENERALES:\n" + `• ${recommendationsData.general_protective.content}`;
+
+            let chartsHTML = '';
+            if(includeCharts) {
+                chartsHTML = `
+                    <div class="grid grid-cols-2 gap-6 mt-4">
+                        <div class="text-center">
+                            <h3 class="font-bold text-lg mb-2">Nivel de Riesgo</h3>
+                            <img src="${chartImages.gauge}" class="w-full h-auto"/>
+                        </div>
+                        <div class="text-center">
+                            <h3 class="font-bold text-lg mb-2">Balance de Factores</h3>
+                            <img src="${chartImages.radar}" class="w-full h-auto"/>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="print-card">
+                    <h1 class="text-2xl font-bold text-gray-800 mb-2">Reporte de Riesgo Cariogénico</h1>
+                    <div class="grid grid-cols-3 gap-x-6 mb-4 border-b pb-4">
+                        <div><span class="font-bold">Paciente:</span> ${analysis.patient_name || 'No especificado'}</div>
+                        <div><span class="font-bold">Encargado:</span> ${analysis.guardian_name || 'No especificado'}</div>
+                        <div><span class="font-bold">Edad:</span> ${analysis.patient_age !== null ? `${analysis.patient_age} años` : 'No especificada'}</div>
+                        <div class="mt-2"><span class="font-bold">Expediente SMILE:</span> ${analysis.smile_code || 'No especificado'}</div>
+                        <div class="mt-2"><span class="font-bold">Fecha:</span> ${new Date(analysis.timestamp).toLocaleDateString('es-CR')}</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="font-bold text-lg mb-2">Nivel de Riesgo</h3>
+                            <p class="text-xl font-bold" style="color: ${color};">${level}</p>
+                            <p class="text-sm">${summary}</p>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg mb-2">Factores Clave Identificados</h3>
+                            <ul class="list-disc list-inside text-sm">${factorsHTML}</ul>
+                        </div>
+                    </div>
+                    ${chartsHTML}
+                    <div class="mt-6">
+                        <h3 class="font-bold text-lg mb-2">Plan de Acción Recomendado</h3>
+                        <div class="text-sm whitespace-pre-wrap">${recommendationsText}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function printCurrentPatient() {
+            const values = getFormValues();
+            if (!values.smile_code) {
+                showToast("Cargue o ingrese los datos de un paciente primero.", "error");
+                return;
+            }
+            
+            const analysisData = { ...getFormValues(), timestamp: new Date().toISOString() };
+            
+            const gaugeImg = riskGaugeChart.toBase64Image();
+            const radarImg = balanceRadarChart.toBase64Image();
+
+            const content = generatePrintContentForAnalysis(analysisData, true, { gauge: gaugeImg, radar: radarImg });
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head><title>Reporte de Paciente</title><script src="https://cdn.tailwindcss.com"><\/script>
+                    <style>
+                        body { font-family: 'Inter', sans-serif; }
+                        .print-card { border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 1.5rem; }
+                    </style>
+                    </head>
+                    <body class="p-8">${content}</body>
+                </html>`
+            );
+            printWindow.document.close();
+            printWindow.focus();
+        }
+
+        document.getElementById('risk-analysis-form').addEventListener('input', (event) => {
+            if (event.target.id === 'patient-age') {
+                const age = parseFloat(event.target.value);
+                const ablactacionSection = document.getElementById('ablactacion-section');
+                if (age !== null && age <= 1) {
+                    ablactacionSection.classList.remove('hidden');
+                } else {
+                    ablactacionSection.classList.add('hidden');
+                }
+            }
+            updateDashboard();
+        });
+        document.getElementById('save-analysis-btn').addEventListener('click', saveAnalysis);
+        document.getElementById('load-patient-btn').addEventListener('click', () => {
+            const smileCode = document.getElementById('search-smile-code').value;
+            loadPatientHistory(smileCode);
+        });
+        document.getElementById('print-current-btn').addEventListener('click', printCurrentPatient);
+
+        window.onload = () => {
+            populateFoodLists();
+            updateDashboard();
+            listenForPatients();
+        };
+    </script>
+</body>
+</html>
+
